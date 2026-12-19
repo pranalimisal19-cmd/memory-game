@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Tic Tac Toe</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --x: #00d4ff;
+      --x-dark: #0a7894;
+      --o: #ff4d8d;
+      --o-dark: #a3204d;
+      --c1: #6c3df4;
+      --dark: #0b0d1f;
+    }
+    body {
+      font-family: 'Poppins', sans-serif;
+      color: #fff;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(108,61,244,.5), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(0,212,255,.3), transparent 45%),
+        var(--dark);
+      overflow-x: hidden;
+    }
+    .content { position: relative; z-index: 1; }
+
+    /* Floating background bubbles */
+    .bubble {
+      position: fixed; bottom: -120px; border-radius: 50%;
+      background: rgba(255,255,255,.07); pointer-events: none; z-index: 0;
+      animation: rise linear infinite;
+    }
+    @keyframes rise { to { transform: translateY(-120vh) rotate(360deg); opacity: 0; } }
+
+    /* Title */
+    .title {
+      font-weight: 800; font-size: clamp(2rem, 5vw, 3rem);
+      background: linear-gradient(90deg, var(--x), var(--c1), var(--o));
+      background-size: 200% auto;
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shine 4s linear infinite;
+    }
+    @keyframes shine { to { background-position: 200% center; } }
+
+    /* Buttons */
+    .btn-glow {
+      background: linear-gradient(135deg, var(--c1), var(--x));
+      border: 0; color: #fff; font-weight: 600;
+      padding: .6rem 1.6rem; border-radius: 50px;
+      box-shadow: 0 8px 25px rgba(108,61,244,.5); transition: .3s;
+    }
+    .btn-glow:hover { color: #fff; transform: translateY(-4px) scale(1.05); box-shadow: 0 12px 32px rgba(0,212,255,.5); }
+    .btn-soft {
+      background: rgba(255,255,255,.08); color: #fff;
+      border: 1px solid rgba(255,255,255,.2); border-radius: 50px;
+      padding: .45rem 1.3rem; font-weight: 500; transition: .3s;
+    }
+    .btn-soft:hover { background: rgba(255,255,255,.18); color: #fff; transform: translateY(-3px); }
+    .btn-soft.active { background: linear-gradient(135deg, var(--c1), var(--o)); border-color: transparent; box-shadow: 0 6px 20px rgba(255,77,141,.45); }
+    .form-select.diff {
+      background-color: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.2);
+      border-radius: 50px; width: auto; padding: .45rem 2.2rem .45rem 1.1rem;
+    }
+    .form-select.diff option { color: #000; }
+
+    /* Scoreboard */
+    .score {
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
+      border-radius: 16px; padding: .6rem 1.2rem; min-width: 110px; text-align: center;
+      backdrop-filter: blur(10px); transition: transform .3s;
+    }
+    .score:hover { transform: translateY(-5px) rotateX(12deg); }
+    .score small { display: block; opacity: .75; font-size: .72rem; letter-spacing: 1px; text-transform: uppercase; }
+    .score b { font-size: 1.7rem; display: inline-block; }
+    .score.x b { color: var(--x); } .score.o b { color: var(--o); }
+    .score.pop b { animation: pop .45s; }
+    @keyframes pop { 50% { transform: scale(1.5); } }
+
+    /* Status bar */
+    .status {
+      display: inline-flex; align-items: center; gap: .6rem;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
+      border-radius: 50px; padding: .55rem 1.5rem; font-weight: 600; font-size: 1.1rem;
+      backdrop-filter: blur(10px); min-height: 48px;
+    }
+    .status .chip { font-weight: 800; font-size: 1.3rem; animation: pulse 1s ease-in-out infinite alternate; }
+    .chip.x { color: var(--x); } .chip.o { color: var(--o); }
+    @keyframes pulse { to { transform: scale(1.25); } }
+    .status.result { animation: popIn .6s; }
+    @keyframes popIn { from { transform: scale(.3) rotateX(90deg); opacity: 0; } }
+
+    /* ---------- 3D BOARD ---------- */
+    .scene { perspective: 1100px; padding: 1.5rem 0 2.5rem; }
+    .board {
+      width: min(88vw, 400px); aspect-ratio: 1; margin: auto;
+      display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 12px;
+      padding: 14px; border-radius: 28px;
+      background: linear-gradient(145deg, #2a2d5c, #15173a);
+      transform-style: preserve-3d;
+      transform: rotateX(28deg);
+      transition: transform .2s ease-out;
+      box-shadow:
+        0 10px 0 #0e1030,
+        0 18px 0 #090a20,
+        0 40px 60px rgba(0,0,0,.65),
+        0 0 80px rgba(108,61,244,.35);
+    }
+    .board.drawn { animation: boardShake .6s; }
+    @keyframes boardShake {
+      0%, 100% { translate: 0 0; } 25% { translate: -10px 0; } 75% { translate: 10px 0; }
+    }
+
+    .cell {
+      position: relative; border-radius: 18px; cursor: pointer; perspective: 600px;
+      background: linear-gradient(145deg, rgba(255,255,255,.14), rgba(255,255,255,.04));
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: inset 0 0 25px rgba(0,0,0,.35);
+      transition: background .3s, box-shadow .3s, transform .3s;
+      animation: cellIn .6s backwards;
+    }
+    @keyframes cellIn { from { opacity: 0; transform: translateZ(-120px) rotateX(70deg); } }
+    .cell.empty:hover { background: rgba(255,255,255,.2); transform: translateZ(18px); }
+    .cell.filled, .board.locked .cell { cursor: not-allowed; }
+
+    /* Ghost preview on hover */
+    .cell.empty::after {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      font-size: clamp(2.5rem, 12vw, 4.5rem); font-weight: 800; opacity: 0; transition: .25s; pointer-events: none;
+    }
+    .board.turn-x:not(.locked) .cell.empty:hover::after { content: '✕'; color: var(--x); opacity: .3; }
+    .board.turn-o:not(.locked) .cell.empty:hover::after { content: '◯'; color: var(--o); opacity: .3; }
+
+    /* 3D pieces */
+    .piece { position: absolute; inset: 17%; animation: drop .6s cubic-bezier(.3, .8, .4, 1) both; }
+    @keyframes drop {
+      0%   { opacity: 0; transform: translateZ(300px) rotateX(80deg) scale(1.7); }
+      60%  { opacity: 1; transform: translateZ(-14px) rotateX(0) scale(.92); }
+      100% { transform: translateZ(0) scale(1); }
+    }
+    .piece.x { filter: drop-shadow(0 8px 0 var(--x-dark)) drop-shadow(0 16px 12px rgba(0,0,0,.55)); }
+    .piece.x::before, .piece.x::after {
+      content: ''; position: absolute; left: 50%; top: -6%; width: 24%; height: 112%; margin-left: -12%;
+      border-radius: 14px; background: linear-gradient(90deg, #7be9ff, var(--x));
+    }
+    .piece.x::before { transform: rotate(45deg); }
+    .piece.x::after  { transform: rotate(-45deg); }
+    .piece.o {
+      inset: 15%; border-radius: 50%; box-sizing: border-box;
+      border: clamp(10px, 3.4vw, 17px) solid var(--o);
+      filter: drop-shadow(0 8px 0 var(--o-dark)) drop-shadow(0 16px 12px rgba(0,0,0,.55));
+    }
+
+    /* Winning cells */
+    .cell.win {
+      background: rgba(110, 240, 168, .25);
+      box-shadow: 0 0 35px 6px rgba(110, 240, 168, .65), inset 0 0 25px rgba(110,240,168,.4);
+      animation: winGlow .8s ease-in-out infinite alternate;
+    }
+    @keyframes winGlow { to { box-shadow: 0 0 55px 14px rgba(110,240,168,.9), inset 0 0 25px rgba(110,240,168,.4); } }
+    .cell.win .piece { animation: spin3d 1.4s linear infinite; }
+    @keyframes spin3d { to { transform: rotateY(360deg); } }
+
+    /* Confetti */
+    .confetti {
+      position: fixed; top: -20px; width: 10px; height: 16px; z-index: 2000;
+      animation: fall linear forwards; pointer-events: none;
+    }
+    @keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: .8; } }
+  </style>
+</head>
+<body>
+
+<div id="bubbles"></div>
+
+<div class="content container py-4">
+
+  <!-- Header -->
+  <div class="text-center mb-4">
+    <h1 class="title"><i class="bi bi-grid-3x3-gap-fill"></i> 3D Tic Tac Toe</h1>
+    <p class="opacity-75 mb-0">Get three in a row to win!</p>
+  </div>
+
+  <!-- Mode + difficulty -->
+  <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mb-4">
+    <button class="btn btn-soft active" data-mode="ai"><i class="bi bi-cpu"></i> vs Computer</button>
+    <button class="btn btn-soft" data-mode="two"><i class="bi bi-people-fill"></i> 2 Players</button>
+    <select class="form-select diff" id="difficulty">
+      <option value="easy">Easy</option>
+      <option value="medium">Medium</option>
+      <option value="hard" selected>Hard</option>
+    </select>
+  </div>
+
+  <!-- Scoreboard -->
+  <div class="d-flex flex-wrap justify-content-center gap-3 mb-4">
+    <div class="score x" id="boxX"><small id="lblX">You (X)</small><b id="scoreX">0</b></div>
+    <div class="score" id="boxD"><small>Draws</small><b id="scoreD">0</b></div>
+    <div class="score o" id="boxO"><small id="lblO">Computer (O)</small><b id="scoreO">0</b></div>
+  </div>
+
+  <!-- Status -->
+  <div class="text-center">
+    <div class="status" id="status"></div>
+  </div>
+
+  <!-- Board -->
+  <div class="scene" id="scene">
+    <div class="board turn-x" id="board"></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="d-flex justify-content-center gap-2">
+    <button class="btn btn-glow" id="newGame"><i class="bi bi-arrow-repeat"></i> New Game</button>
+    <button class="btn btn-soft" id="resetScores"><i class="bi bi-trash3"></i> Reset Scores</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const sceneEl = document.getElementById('scene');
+  const diffEl = document.getElementById('difficulty');
+
+  let board, turn, over, busy;
+  let mode = 'ai';
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const BASE_TILT = 28;
+
+  // ---------- Background bubbles ----------
+  const bub = document.getElementById('bubbles');
+  for (let i = 0; i < 18; i++) {
+    const b = document.createElement('span');
+    b.className = 'bubble';
+    const s = Math.random() * 60 + 15;
+    b.style.cssText = `width:${s}px;height:${s}px;left:${Math.random()*100}%;` +
+      `animation-duration:${Math.random()*14+10}s;animation-delay:${Math.random()*10}s;`;
+    bub.appendChild(b);
+  }
+
+  // ---------- Scores ----------
+  function showScores(s, bumpKey) {
+    ['X', 'D', 'O'].forEach(k => {
+      const key = k === 'X' ? 'x' : k === 'O' ? 'o' : 'draw';
+      document.getElementById('score' + k).textContent = s[key];
+    });
+    if (bumpKey) {
+      const box = document.getElementById('box' + bumpKey);
+      box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+    }
+  }
+  async function loadScores() {
+    const r = await fetch(`/api/scores/${mode}`);
+    showScores(await r.json());
+  }
+  function setLabels() {
+    document.getElementById('lblX').textContent = mode === 'ai' ? 'You (X)' : 'Player X';
+    document.getElementById('lblO').textContent = mode === 'ai' ? 'Computer (O)' : 'Player O';
+    diffEl.style.display = mode === 'ai' ? '' : 'none';
+  }
+
+  // ---------- Status ----------
+  function showTurn() {
+    statusEl.className = 'status';
+    const who = mode === 'ai'
+      ? (busy ? 'Computer is thinking…' : 'Your turn')
+      : `Player ${turn}'s turn`;
+    statusEl.innerHTML = `<span class="chip ${turn.toLowerCase()}">${turn === 'X' ? '✕' : '◯'}</span> ${who}`;
+    boardEl.classList.toggle('turn-x', turn === 'X');
+    boardEl.classList.toggle('turn-o', turn === 'O');
+  }
+
+  // ---------- Build board ----------
+  function newGame() {
+    board = Array(9).fill('');
+    turn = 'X'; over = false; busy = false;
+    boardEl.className = 'board turn-x';
+    boardEl.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+      const c = document.createElement('div');
+      c.className = 'cell empty';
+      c.style.animationDelay = `${i * 0.06}s`;
+      c.addEventListener('click', () => play(i));
+      boardEl.appendChild(c);
+    }
+    showTurn();
+  }
+
+  function place(i, p) {
+    const cell = boardEl.children[i];
+    cell.classList.remove('empty'); cell.classList.add('filled');
+    const piece = document.createElement('div');
+    piece.className = 'piece ' + p.toLowerCase();
+    cell.appendChild(piece);
+  }
+
+  // ---------- Play ----------
+  async function play(i) {
+    if (over || busy || board[i]) return;
+
+    board[i] = turn;
+    place(i, turn);
+    busy = true;
+    boardEl.classList.add('locked');
+    if (mode === 'ai') showTurn();
+
+    let data;
+    try {
+      const res = await fetch('/api/move', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ board, mode, difficulty: diffEl.value })
+      });
+      data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+    } catch (err) {
+      statusEl.textContent = 'Server error — please start a new game.';
+      busy = false; return;
+    }
+
+    if (data.ai_move !== null) {
+      await sleep(500);                      // let the computer "think"
+      board[data.ai_move] = 'O';
+      place(data.ai_move, 'O');
+    }
+
+    if (data.winner) {
+      finish(data);
+    } else {
+      if (mode === 'two') turn = turn === 'X' ? 'O' : 'X';
+      busy = false;
+      boardEl.classList.remove('locked');
+      showTurn();
+    }
+  }
+
+  function finish(data) {
+    over = true; busy = false;
+    boardEl.classList.add('locked');
+    statusEl.className = 'status result';
+
+    if (data.winner === 'draw') {
+      statusEl.innerHTML = '🤝 It\'s a draw!';
+      boardEl.classList.add('drawn');
+      showScores(data.scores, 'D');
+      return;
+    }
+
+    data.line.forEach(i => boardEl.children[i].classList.add('win'));
+    const humanWon = mode === 'two' || data.winner === 'X';
+    const name = mode === 'ai' ? (data.winner === 'X' ? 'You win!' : 'Computer wins!') : `Player ${data.winner} wins!`;
+    statusEl.innerHTML = `${humanWon ? '🏆' : '🤖'} ${name}`;
+    showScores(data.scores, data.winner);
+    if (humanWon) confetti();
+  }
+
+  function confetti() {
+    const colors = ['#6c3df4', '#00d4ff', '#ff4d8d', '#ffd93d', '#6ef0a8'];
+    for (let i = 0; i < 90; i++) {
+      const c = document.createElement('span');
+      c.className = 'confetti';
+      c.style.cssText = `left:${Math.random()*100}%;background:${colors[i % colors.length]};` +
+        `animation-duration:${Math.random()*2+2}s;animation-delay:${Math.random()*.8}s;`;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 5000);
+    }
+  }
+
+  // ---------- Controls ----------
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      setLabels(); loadScores(); newGame();
+    });
+  });
+  diffEl.addEventListener('change', newGame);
+  document.getElementById('newGame').addEventListener('click', newGame);
+  document.getElementById('resetScores').addEventListener('click', async () => {
+    const r = await fetch(`/api/reset-scores/${mode}`, { method: 'POST' });
+    showScores(await r.json());
+  });
+
+  // 3D board tilt following the mouse
+  sceneEl.addEventListener('mousemove', e => {
+    const r = sceneEl.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    boardEl.style.transform = `rotateX(${BASE_TILT - y * 16}deg) rotateY(${x * 18}deg)`;
+  });
+  sceneEl.addEventListener('mouseleave', () => boardEl.style.transform = `rotateX(${BASE_TILT}deg)`);
+
+  setLabels(); loadScores(); newGame();
+</script>
+</body>
+</html>
